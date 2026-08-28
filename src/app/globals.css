@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Goal-reached celebration on the public donation page.
+   Used by src/components/ProgressTrack.tsx when a participant's raised
+   amount meets or passes their goal. Colors come from the active sport
+   theme via inline CSS variables, so every theme celebrates in its own
+   palette. All of this is decorative — it degrades to nothing under
+   prefers-reduced-motion.
+--------------------------------------------------------------------------- */
+
+@keyframes goal-confetti-fall {
+  0% {
+    transform: translateY(-14px) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(104px) rotate(620deg);
+    opacity: 0;
+  }
+}
+
+.goal-confetti {
+  animation: goal-confetti-fall 2.4s ease-in infinite;
+}
+
+@keyframes goal-marker-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--glow, currentColor);
+  }
+  50% {
+    box-shadow: 0 0 11px 3px var(--glow, currentColor);
+  }
+}
+
+.goal-marker-glow {
+  animation: goal-marker-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes goal-badge-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.goal-badge {
+  animation: goal-badge-in 0.5s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-confetti {
+    animation: none;
+    opacity: 0;
+  }
+  .goal-marker-glow,
+  .goal-badge {
+    animation: none;
+  }
+}

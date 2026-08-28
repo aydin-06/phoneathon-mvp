@@ -1,0 +1,131 @@
+"use client";
+
+import { useState } from "react";
+
+export function DonationForm({
+  campaignId,
+  campaignParticipantId
+}: {
+  campaignId: string;
+  campaignParticipantId: string;
+}) {
+  const [amount, setAmount] = useState(25);
+  const [donorName, setDonorName] = useState("");
+  const [donorEmail, setDonorEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [messageIsPublic, setMessageIsPublic] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaignId,
+        campaignParticipantId,
+        amountCents: Math.round(amount * 100),
+        donorName,
+        donorEmail,
+        message,
+        messageIsPublic
+      })
+    });
+
+    const data = await res.json();
+    if (data.url) {
+      window.location.href = data.url;
+    } else {
+      setError(data.error || "Something went wrong. Try again.");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-xl border border-[var(--accent)]/10 bg-white p-5 shadow-[0_1px_2px_rgba(23,36,28,0.04)]"
+    >
+      <div>
+        <label className="block text-sm font-medium">Amount</label>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {[10, 25, 50, 100].map((preset) => (
+            <button
+              type="button"
+              key={preset}
+              onClick={() => setAmount(preset)}
+              className={`rounded-md border px-3 py-1.5 font-mono text-sm transition-colors ${
+                amount === preset
+                  ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                  : "border-ink/10 hover:border-[var(--accent)]/40"
+              }`}
+            >
+              ${preset}
+            </button>
+          ))}
+          <input
+            type="number"
+            min={1}
+            value={amount}
+            onChange={(e) => setAmount(Number(e.target.value))}
+            className="w-24 rounded-md border border-ink/10 px-2 py-1.5 font-mono text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium">Your name</label>
+        <input
+          value={donorName}
+          onChange={(e) => setDonorName(e.target.value)}
+          className="mt-1 w-full rounded-md border border-ink/10 px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+          placeholder="Optional"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium">Email (for a receipt)</label>
+        <input
+          type="email"
+          value={donorEmail}
+          onChange={(e) => setDonorEmail(e.target.value)}
+          className="mt-1 w-full rounded-md border border-ink/10 px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium">Message</label>
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          className="mt-1 w-full rounded-md border border-ink/10 px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+          rows={2}
+          placeholder="Optional — shown on the public wall"
+        />
+        <label className="mt-1 flex items-center gap-2 text-xs text-ink/60">
+          <input
+            type="checkbox"
+            checked={messageIsPublic}
+            onChange={(e) => setMessageIsPublic(e.target.checked)}
+            className="accent-[var(--accent)]"
+          />
+          Show my message publicly
+        </label>
+      </div>
+
+      {error && <p className="text-sm text-clay">{error}</p>}
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full rounded-md bg-[var(--accent)] px-4 py-2.5 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+      >
+        {loading ? "Redirecting..." : `Donate $${amount}`}
+      </button>
+    </form>
+  );
+}

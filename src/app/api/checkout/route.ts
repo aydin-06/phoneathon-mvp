@@ -1,0 +1,89 @@
+import { NextRequest, NextResponse } from "next/server";
+import { stripe } from "@/lib/stripe";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { getActiveOrganizationId, getOrgStripeAccountId, getPlatformFeeBps } from "@/lib/config";
+
+export async function POST(req: NextRequest) {
+  const {
+    campaignId,
+    campaignParticipantId,
+    amountCents,
+    donorName,
+    donorEmail,
+    message,
+    messageIsPublic
+  } = await req.json();
+
+  if (!amountCents || !Number.isInteger(amountCents) || amountCents < 100) {
+    return NextResponse.json({ error: "Minimum donation is $1.00." }, { status: 400 });
+  }
+  if (amountCents > 500_000) {
+    return NextResponse.json({ error: "Donations over $5,000 aren't supported here." }, { status: 400 });
+  }
+
+  // Never trust the client's campaign/participant ids — they set the
+  // metadata that decides where the money is attributed. Verify the
+  // participant belongs to this campaign, the campaign is active, and it
+  // belongs to the org this deployment serves.
+  const { data: participant } = await supabaseAdmin
+    .from("campaign_participants")
+    .select("id, campaign_id, slug, campaigns!inner ( id, status, organization_id )")
+    .eq("id", campaignParticipantId ?? "")
+    .maybeSingle();
+
+  const campaign = Array.isArray(participant?.campaigns)
+    ? (participant?.campaigns as any[])[0]
+    : (participant?.campaigns as any);
+
+  if (
+    !participant ||
+    participant.campaign_id !== campaignId ||
+    !campaign ||
+    campaign.status !== "active" ||
+    campaign.organization_id !== getActiveOrganizationId()
+  ) {
+    return NextResponse.json(
+      { error: "This campaign isn't accepting donations." },
+      { status: 400 }
+    );
+  }
+
+  const platformFeeCents = Math.round((amountCents * getPlatformFeeBps()) / 10000);
+
+  // Checkout Session is created ON the platform account, with the funds
+  // (minus your application fee) automatically routed to the org's
+  // connected Stripe account via `transfer_data`. This is the "destination
+  // charge" pattern — Stripe handles the split, you never touch the money.
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    payment_method_types: ["card"],
+    line_items: [
+      {
+        price_data: {
+          currency: "usd",
+          product_data: { name: "Donation" },
+          unit_amount: amountCents
+        },
+        quantity: 1
+      }
+    ],
+    payment_intent_data: {
+      application_fee_amount: platformFeeCents,
+      transfer_data: {
+        destination: getOrgStripeAccountId()
+      }
+    },
+    customer_email: donorEmail || undefined,
+    metadata: {
+      campaignId,
+      campaignParticipantId: participant.id,
+      donorName: donorName ?? "",
+      message: message ?? "",
+      messageIsPublic: messageIsPublic ? "true" : "false"
+    },
+    success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/donate/${participant.slug}`
+  });
+
+  return NextResponse.json({ url: session.url });
+}
