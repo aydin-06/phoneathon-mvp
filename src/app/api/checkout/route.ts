@@ -3,8 +3,24 @@ import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getActiveOrganizationId, getOrgStripeAccountId, getPlatformFeeBps } from "@/lib/config";
 import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME, sanitizeDonorText } from "@/lib/donations";
+import { clientIp, rateLimit } from "@/lib/rateLimit";
+
+// A legit donor hits this once (maybe twice if they fumble the form). This
+// is a guardrail against scripted session-spam from one source, not the
+// primary anti-fraud control — the card is entered on Stripe's hosted page,
+// where Radar applies. Tune freely; bump it if a shared-IP donor pool at a
+// live event trips it.
+const CHECKOUT_RATE = { limit: 10, windowMs: 60_000 };
 
 export async function POST(req: NextRequest) {
+  const rl = rateLimit(`checkout:${clientIp(req)}`, CHECKOUT_RATE);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const {
     campaignId,
     campaignParticipantId,
