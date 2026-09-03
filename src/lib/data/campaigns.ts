@@ -68,6 +68,22 @@ export async function getParticipantForReceipt(participantId: string) {
   return data;
 }
 
+/**
+ * The organization a campaign belongs to, or null if there's no such
+ * campaign. Write endpoints authorize against *this* org, not the env org,
+ * so the check stays correct once one deployment serves more than one.
+ */
+export async function getCampaignOrganizationId(campaignId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin
+    .from("campaigns")
+    .select("organization_id")
+    .eq("id", campaignId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data?.organization_id ?? null;
+}
+
 export async function getLeaderboard(campaignId: string) {
   const { data, error } = await supabaseAdmin
     .from("campaign_leaderboard")

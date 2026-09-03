@@ -24,7 +24,10 @@ export function AddContacts({ participantSlug }: { participantSlug: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function submitContacts(contacts: ParsedRow[]) {
+  // Returns whether the submit succeeded — callers must use this rather
+  // than reading `error`, which is the value from the render that created
+  // the callback, not the state set inside this function.
+  async function submitContacts(contacts: ParsedRow[]): Promise<boolean> {
     setLoading(true);
     setError(null);
     setMessage(null);
@@ -40,18 +43,19 @@ export function AddContacts({ participantSlug }: { participantSlug: string }) {
 
     if (!res.ok) {
       setError(data.error || "Something went wrong.");
-      return;
+      return false;
     }
 
     const skippedNote = data.skipped > 0 ? ` (${data.skipped} skipped as duplicates)` : "";
-    setMessage(`Added ${data.inserted} contact${data.inserted === 1 ? "" : "s"}${skippedNote}.`);
+    setMessage(`Added ${pluralize(data.inserted, "contact")}${skippedNote}.`);
     router.refresh();
+    return true;
   }
 
   async function handleQuickAdd(e: React.FormEvent) {
     e.preventDefault();
-    await submitContacts([{ name, phone, relationship }]);
-    if (!error) {
+    const ok = await submitContacts([{ name, phone, relationship }]);
+    if (ok) {
       setName("");
       setPhone("");
       setRelationship("");
@@ -88,9 +92,11 @@ export function AddContacts({ participantSlug }: { participantSlug: string }) {
   }
 
   async function handleImport() {
-    await submitContacts(parsedRows);
-    setParsedRows([]);
-    setFileName(null);
+    const ok = await submitContacts(parsedRows);
+    if (ok) {
+      setParsedRows([]);
+      setFileName(null);
+    }
   }
 
   return (
@@ -160,7 +166,7 @@ export function AddContacts({ participantSlug }: { participantSlug: string }) {
           {parsedRows.length > 0 && (
             <div>
               <p className="text-sm text-ink/70">
-                Found {parsedRows.length} contact{parsedRows.length === 1 ? "" : "s"} in {fileName}.
+                Found {pluralize(parsedRows.length, "contact")} in {fileName}.
               </p>
               <div className="mt-2 max-h-40 overflow-y-auto rounded-md border border-black/10">
                 {parsedRows.slice(0, 8).map((r, i) => (

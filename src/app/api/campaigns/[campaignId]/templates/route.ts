@@ -1,17 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAppUserFromRequest, isManager } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { getCampaignOrganizationId as getCampaignOrgId } from "@/lib/data/campaigns";
 
 const VALID_STAGES = ["initial", "follow_up", "thank_you"];
-
-async function getCampaignOrgId(campaignId: string) {
-  const { data } = await supabaseAdmin
-    .from("campaigns")
-    .select("organization_id")
-    .eq("id", campaignId)
-    .single();
-  return data?.organization_id ?? null;
-}
 
 export async function GET(
   request: NextRequest,

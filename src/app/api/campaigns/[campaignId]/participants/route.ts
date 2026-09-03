@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAppUserFromRequest, isManager } from "@/lib/auth";
-import { getActiveOrganizationId } from "@/lib/config";
+import { getCampaignOrganizationId } from "@/lib/data/campaigns";
 import { addParticipantToCampaign } from "@/lib/data/manager";
 
 export async function POST(
@@ -12,7 +12,11 @@ export async function POST(
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
 
-  const organizationId = getActiveOrganizationId();
+  // Authorize against the campaign's own org, not the env org.
+  const organizationId = await getCampaignOrganizationId(params.campaignId);
+  if (!organizationId) {
+    return NextResponse.json({ error: "Campaign not found." }, { status: 404 });
+  }
   if (!(await isManager(appUser.id, organizationId))) {
     return NextResponse.json({ error: "Managers only." }, { status: 403 });
   }

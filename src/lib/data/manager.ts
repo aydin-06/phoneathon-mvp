@@ -59,8 +59,11 @@ export async function createCampaign(input: {
   if (error) throw error;
 
   // Seed sensible default message templates so a manager isn't starting
-  // from a blank text box — they can edit these afterward.
-  await supabaseAdmin.from("message_templates").insert([
+  // from a blank text box — they can edit these afterward. Non-fatal: the
+  // campaign already exists and a manager can (re)set any stage from the
+  // template editor, which upserts. Surface a failure in the logs rather
+  // than dropping it silently or failing the whole create.
+  const { error: templateError } = await supabaseAdmin.from("message_templates").insert([
     {
       campaign_id: data.id,
       stage: "initial",
@@ -77,6 +80,9 @@ export async function createCampaign(input: {
       body: "Thank you so much {{contact_name}} for supporting {{campaign_name}}!"
     }
   ]);
+  if (templateError) {
+    console.error(`createCampaign: failed to seed default templates for ${data.id}:`, templateError);
+  }
 
   return data;
 }

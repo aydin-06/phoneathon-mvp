@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAppUserFromRequest, isManager } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { getCampaignOrganizationId } from "@/lib/data/campaigns";
 import { SPORT_THEMES } from "@/lib/sportThemes";
 
 const VALID_STATUSES = ["draft", "active", "completed", "archived"];
@@ -15,17 +16,12 @@ export async function PATCH(
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
 
-  const { data: campaign, error: lookupError } = await supabaseAdmin
-    .from("campaigns")
-    .select("organization_id")
-    .eq("id", params.campaignId)
-    .single();
-
-  if (lookupError || !campaign) {
+  const organizationId = await getCampaignOrganizationId(params.campaignId);
+  if (!organizationId) {
     return NextResponse.json({ error: "Campaign not found." }, { status: 404 });
   }
 
-  if (!(await isManager(appUser.id, campaign.organization_id))) {
+  if (!(await isManager(appUser.id, organizationId))) {
     return NextResponse.json({ error: "Managers only." }, { status: 403 });
   }
 

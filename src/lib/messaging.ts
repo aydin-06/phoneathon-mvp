@@ -40,12 +40,16 @@ export function buildTelHref(phone: string): string {
 /**
  * A `sms:` link with the body pre-filled — tapping it opens the phone's
  * native Messages app with the text already typed in, ready for the
- * student to review and send themselves. iOS and Android use slightly
- * different separators between the number and the body parameter.
+ * student to review and send themselves.
+ *
+ * The `?&` before `body` is deliberate and is the accepted cross-platform
+ * form: Android needs the `?` to start the query, iOS needs the `&` (it
+ * treats everything after `sms:<number>` as needing an `&`-prefixed param).
+ * Don't branch on `navigator` here — this runs during SSR too, and a
+ * server/client mismatch produces a hydration error and a wrong first
+ * render on iOS.
  */
 export function buildSmsHref(phone: string, body: string): string {
   const cleanPhone = phone.replace(/[^\d+]/g, "");
-  const isIOS = typeof navigator !== "undefined" && /iP(hone|ad|od)/.test(navigator.userAgent);
-  const separator = isIOS ? "&" : "?";
-  return `sms:${cleanPhone}${separator}body=${encodeURIComponent(body)}`;
+  return `sms:${cleanPhone}?&body=${encodeURIComponent(body)}`;
 }
