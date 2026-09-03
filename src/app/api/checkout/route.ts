@@ -3,6 +3,7 @@ import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getActiveOrganizationId, getOrgStripeAccountId, getPlatformFeeBps } from "@/lib/config";
 import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME, sanitizeDonorText } from "@/lib/donations";
+import { platformFeeCents } from "@/lib/fees";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 // A legit donor hits this once (maybe twice if they fumble the form). This
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const platformFeeCents = Math.round((amountCents * getPlatformFeeBps()) / 10000);
+  const feeCents = platformFeeCents(amountCents, getPlatformFeeBps());
   const orgStripeAccountId = getOrgStripeAccountId();
 
   // Checkout Session is created ON the platform account, with the funds
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
       }
     ],
     payment_intent_data: {
-      application_fee_amount: platformFeeCents,
+      application_fee_amount: feeCents,
       transfer_data: {
         destination: orgStripeAccountId
       },
