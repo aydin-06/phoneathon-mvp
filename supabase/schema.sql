@@ -220,6 +220,11 @@ create table donations (
   message_hidden_by_manager boolean not null default false, -- a manager moderated it off the wall; kept separate so un-hiding never overrides a donor who wanted privacy
 
   status                   donation_status not null default 'pending',
+  amount_refunded_cents    integer not null default 0,       -- cumulative, from Stripe charge.refunded (partial or full)
+  refunded_at              timestamptz,
+  dispute_status           text,                             -- Stripe dispute.status; null = never disputed
+  disputed_at              timestamptz,
+
   stripe_checkout_session_id text unique,
   stripe_payment_intent_id text unique,
 
@@ -258,19 +263,22 @@ create table message_templates (
 -- polling (MVP) or refresh a materialized version on a timer for scale.
 -- ----------------------------------------------------------------------------
 
+-- A donation counts only while it succeeded and either was never disputed
+-- or won its dispute; partial refunds net out of the amount.
 create view campaign_leaderboard as
 select
   cp.campaign_id,
   cp.id            as campaign_participant_id,
   u.full_name      as participant_name,
   cp.slug          as participant_slug,
-  coalesce(sum(d.amount_cents), 0)      as total_raised_cents,
-  coalesce(count(d.id), 0)              as donation_count
+  coalesce(sum(d.amount_cents - d.amount_refunded_cents), 0) as total_raised_cents,
+  coalesce(count(d.id), 0)                                   as donation_count
 from campaign_participants cp
 join users u on u.id = cp.user_id
 left join donations d
   on d.campaign_participant_id = cp.id
   and d.status = 'succeeded'
+  and (d.dispute_status is null or d.dispute_status = 'won')
 group by cp.campaign_id, cp.id, u.full_name, cp.slug
 order by total_raised_cents desc;
 
@@ -288,12 +296,15 @@ select
   o.name as organization_name,
   c.team_id,
   c.goal_amount_cents,
-  coalesce(sum(d.amount_cents), 0)     as total_raised_cents,
+  coalesce(sum(d.amount_cents - d.amount_refunded_cents), 0) as total_raised_cents,
   coalesce(sum(d.platform_fee_cents), 0) as total_platform_fees_cents,
   coalesce(count(distinct d.id), 0)    as total_donations,
   coalesce(count(distinct cp.id), 0)   as total_participants
 from campaigns c
 join organizations o on o.id = c.organization_id
 left join campaign_participants cp on cp.campaign_id = c.id
-left join donations d on d.campaign_id = c.id and d.status = 'succeeded'
+left join donations d
+  on d.campaign_id = c.id
+  and d.status = 'succeeded'
+  and (d.dispute_status is null or d.dispute_status = 'won')
 group by c.id, c.name, c.status, c.organization_id, o.name, c.team_id, c.goal_amount_cents;

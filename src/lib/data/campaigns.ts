@@ -87,6 +87,9 @@ export async function getPublicMessages(campaignId: string, limit = 25) {
     .eq("status", "succeeded")
     .eq("message_is_public", true)
     .eq("message_hidden_by_manager", false)
+    // Drop messages from disputed donations (a full refund already flips
+    // status away from 'succeeded'); a won dispute keeps the message.
+    .or("dispute_status.is.null,dispute_status.eq.won")
     .not("message", "is", null)
     .order("created_at", { ascending: false })
     .limit(limit);
