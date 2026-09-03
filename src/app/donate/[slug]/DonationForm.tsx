@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME } from "@/lib/donations";
 
 export function DonationForm({
   campaignId,
@@ -82,6 +83,7 @@ export function DonationForm({
         <input
           value={donorName}
           onChange={(e) => setDonorName(e.target.value)}
+          maxLength={MAX_DONOR_NAME}
           className="mt-1 w-full rounded-md border border-ink/10 px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           placeholder="Optional"
         />
@@ -102,10 +104,14 @@ export function DonationForm({
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
+          maxLength={MAX_DONOR_MESSAGE}
           className="mt-1 w-full rounded-md border border-ink/10 px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           rows={2}
           placeholder="Optional — shown on the public wall"
         />
+        <p className="mt-1 text-right font-mono text-[11px] text-ink/40">
+          {message.length}/{MAX_DONOR_MESSAGE}
+        </p>
         <label className="mt-1 flex items-center gap-2 text-xs text-ink/60">
           <input
             type="checkbox"

@@ -17,10 +17,10 @@ export async function POST(
     return NextResponse.json({ error: "Managers only." }, { status: 403 });
   }
 
-  const { studentEmail, studentName, slug, individualGoalCents } = await request.json();
-  if (!studentEmail || !studentName || !slug) {
+  const { studentEmail, studentName, individualGoalCents } = await request.json();
+  if (!studentEmail || !studentName) {
     return NextResponse.json(
-      { error: "studentEmail, studentName, and slug are required." },
+      { error: "studentEmail and studentName are required." },
       { status: 400 }
     );
   }
@@ -31,7 +31,6 @@ export async function POST(
       organizationId,
       studentEmail,
       studentName,
-      slug,
       individualGoalCents
     });
     return NextResponse.json({ participant });

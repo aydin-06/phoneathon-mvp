@@ -1,5 +1,16 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
 
+/**
+ * Resolve a participant by their public slug within an org. Returns null
+ * when no such participant exists — callers turn that into a 404, not a
+ * 500.
+ *
+ * New participant slugs are generated unique per-org (see
+ * `addParticipantToCampaign`), so this is normally a single row. If a
+ * legacy collision exists (slugs were only unique per-campaign before),
+ * prefer the row whose campaign is active so the public donation link
+ * stays live, rather than throwing.
+ */
 export async function getParticipantBySlug(
   organizationId: string,
   participantSlug: string
@@ -21,8 +32,37 @@ export async function getParticipantBySlug(
     `
     )
     .eq("slug", participantSlug)
-    .eq("campaigns.organization_id", organizationId)
-    .single();
+    .eq("campaigns.organization_id", organizationId);
+
+  if (error) throw error;
+  if (!data || data.length === 0) return null;
+  if (data.length === 1) return data[0];
+
+  const active = data.find((row) => {
+    const campaign = Array.isArray(row.campaigns) ? row.campaigns[0] : row.campaigns;
+    return (campaign as { status?: string } | undefined)?.status === "active";
+  });
+  return active ?? data[0];
+}
+
+/**
+ * Look up a participant by id for the post-checkout thank-you page: their
+ * slug (to link back to the right donation page) and the parent campaign's
+ * name and sport theme (to theme that page). Uses `maybeSingle()` so an
+ * unknown id returns null instead of throwing.
+ */
+export async function getParticipantForReceipt(participantId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("campaign_participants")
+    .select(
+      `
+      slug,
+      users ( full_name ),
+      campaigns!inner ( name, sport_theme )
+    `
+    )
+    .eq("id", participantId)
+    .maybeSingle();
 
   if (error) throw error;
   return data;
@@ -46,6 +86,29 @@ export async function getPublicMessages(campaignId: string, limit = 25) {
     .eq("campaign_id", campaignId)
     .eq("status", "succeeded")
     .eq("message_is_public", true)
+    .eq("message_hidden_by_manager", false)
+    .not("message", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Every donation with a message for a campaign — public and hidden alike —
+ * for the manager's moderation view. `message_is_public` is the donor's
+ * own choice (shown as context, not editable); `message_hidden_by_manager`
+ * is what the Hide/Show button toggles.
+ */
+export async function getCampaignMessagesForModeration(campaignId: string, limit = 100) {
+  const { data, error } = await supabaseAdmin
+    .from("donations")
+    .select(
+      "id, donor_name, amount_cents, message, created_at, message_is_public, message_hidden_by_manager"
+    )
+    .eq("campaign_id", campaignId)
+    .eq("status", "succeeded")
     .not("message", "is", null)
     .order("created_at", { ascending: false })
     .limit(limit);

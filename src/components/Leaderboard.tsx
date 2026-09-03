@@ -1,3 +1,5 @@
+import { pluralize } from "@/lib/format";
+
 type LeaderboardRow = {
   campaign_participant_id: string;
   participant_name: string;
@@ -27,7 +29,7 @@ export function Leaderboard({ rows }: { rows: LeaderboardRow[] }) {
             <div className="font-mono text-sm font-medium text-[var(--accent)]">
               {formatDollars(row.total_raised_cents)}
             </div>
-            <div className="font-mono text-xs text-ink/35">{row.donation_count} donations</div>
+            <div className="font-mono text-xs text-ink/35">{pluralize(row.donation_count, "donation")}</div>
           </div>
         </li>
       ))}

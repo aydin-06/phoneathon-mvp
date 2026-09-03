@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getActiveOrganizationId } from "@/lib/config";
 import {
   getParticipantBySlug,
@@ -15,6 +15,7 @@ export default async function DashboardPage({ params }: { params: { slug: string
 
   const organizationId = getActiveOrganizationId();
   const participant = await getParticipantBySlug(organizationId, params.slug);
+  if (!participant) notFound();
 
   // Authorization check beyond RLS: only the student themselves, or a
   // manager for this org, can view this call list.

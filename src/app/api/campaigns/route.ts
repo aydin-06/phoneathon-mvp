@@ -14,16 +14,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Managers only." }, { status: 403 });
   }
 
-  const { name, slug, description, goalAmountCents, sportTheme } = await request.json();
-  if (!name || !slug) {
-    return NextResponse.json({ error: "Name and slug are required." }, { status: 400 });
+  const { name, description, goalAmountCents, sportTheme } = await request.json();
+  if (!name) {
+    return NextResponse.json({ error: "Name is required." }, { status: 400 });
   }
 
   try {
     const campaign = await createCampaign({
       organizationId,
       name,
-      slug,
       description,
       goalAmountCents,
       sportTheme

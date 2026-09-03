@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Papa from "papaparse";
+import { pluralize } from "@/lib/format";
 
 type ParsedRow = { name: string; phone: string; relationship: string };
 
@@ -178,7 +179,7 @@ export function AddContacts({ participantSlug }: { participantSlug: string }) {
                 disabled={loading}
                 className="mt-2 rounded-md bg-court px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                {loading ? "Importing..." : `Import ${parsedRows.length} contacts`}
+                {loading ? "Importing..." : `Import ${pluralize(parsedRows.length, "contact")}`}
               </button>
             </div>
           )}

@@ -297,7 +297,11 @@ create policy "managers can update contacts in their org"
 drop policy if exists "anyone can view public succeeded donation messages" on donations;
 create policy "anyone can view public succeeded donation messages"
   on donations for select
-  using (status = 'succeeded' and message_is_public = true);
+  using (
+    status = 'succeeded'
+    and message_is_public = true
+    and message_hidden_by_manager = false
+  );
 
 drop policy if exists "org admin/coach can view all donations in their org" on donations;
 drop policy if exists "managers can view all donations in their org" on donations;

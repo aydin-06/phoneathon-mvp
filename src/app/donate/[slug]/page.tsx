@@ -11,15 +11,17 @@ import { Leaderboard } from "@/components/Leaderboard";
 import { MessageWall } from "@/components/MessageWall";
 import { ProgressTrack } from "@/components/ProgressTrack";
 
+// The leaderboard, progress total, and message wall must reflect donations
+// the moment the Stripe webhook records them. Without this, Next caches the
+// Supabase reads indefinitely (default `force-cache` on fetch) and the page
+// shows stale totals even on a full reload.
+export const dynamic = "force-dynamic";
+
 export default async function DonatePage({ params }: { params: { slug: string } }) {
   const organizationId = getActiveOrganizationId();
 
-  let participant: Awaited<ReturnType<typeof getParticipantBySlug>>;
-  try {
-    participant = await getParticipantBySlug(organizationId, params.slug);
-  } catch {
-    notFound();
-  }
+  const participant = await getParticipantBySlug(organizationId, params.slug);
+  if (!participant) notFound();
 
   // Supabase's typed joins come back as arrays for nested relations even
   // when the relation is one-to-one via `!inner` — narrow it here.

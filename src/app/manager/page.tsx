@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentAppUser, isManager } from "@/lib/auth";
 import { getActiveOrganizationId } from "@/lib/config";
 import { getCampaignsForManager } from "@/lib/data/manager";
+import { pluralize } from "@/lib/format";
 
 function formatDollars(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -52,7 +53,7 @@ export default async function ManagerHomePage() {
                 {c.campaign_name}
               </Link>
               <div className="text-xs text-ink/50">
-                {c.campaign_status} · {c.total_participants} participants
+                {c.campaign_status} · {pluralize(c.total_participants, "participant")}
               </div>
             </div>
             <div className="text-right">

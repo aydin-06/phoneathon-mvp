@@ -2,11 +2,12 @@ import { redirect } from "next/navigation";
 import { getCurrentAppUser, isManager } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getParticipantsForCampaign } from "@/lib/data/manager";
-import { getMessageTemplates } from "@/lib/data/campaigns";
+import { getMessageTemplates, getCampaignMessagesForModeration } from "@/lib/data/campaigns";
 import { AddParticipantForm } from "./AddParticipantForm";
 import { ActivateButton } from "./ActivateButton";
 import { TemplateEditor } from "./TemplateEditor";
 import { SportThemeSelector } from "./SportThemeSelector";
+import { MessageModeration } from "./MessageModeration";
 
 export default async function ManagerCampaignPage({
   params
@@ -40,6 +41,7 @@ export default async function ManagerCampaignPage({
 
   const participants = await getParticipantsForCampaign(campaign.id);
   const templates = await getMessageTemplates(campaign.id);
+  const donorMessages = await getCampaignMessagesForModeration(campaign.id);
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-16">
@@ -79,6 +81,15 @@ export default async function ManagerCampaignPage({
       <section className="mt-8">
         <h2 className="mb-2 text-sm font-medium text-ink/60">Add a participant</h2>
         <AddParticipantForm campaignId={campaign.id} />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-2 text-sm font-medium text-ink/60">Donor messages</h2>
+        <p className="mb-3 text-xs text-ink/40">
+          Everything donors chose to show publicly appears on the donation page wall.
+          Hide anything inappropriate — the donor still sees their message went through.
+        </p>
+        <MessageModeration messages={donorMessages} />
       </section>
 
       <section className="mt-8">

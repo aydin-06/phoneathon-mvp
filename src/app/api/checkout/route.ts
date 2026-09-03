@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getActiveOrganizationId, getOrgStripeAccountId, getPlatformFeeBps } from "@/lib/config";
+import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME, sanitizeDonorText } from "@/lib/donations";
 
 export async function POST(req: NextRequest) {
   const {
@@ -19,6 +20,24 @@ export async function POST(req: NextRequest) {
   }
   if (amountCents > 500_000) {
     return NextResponse.json({ error: "Donations over $5,000 aren't supported here." }, { status: 400 });
+  }
+
+  // Donor-supplied text is shown on a public wall (and the message is
+  // stored in Stripe metadata, capped at 500 chars). Sanitize, then reject
+  // anything over the limit rather than silently truncating.
+  const cleanDonorName = sanitizeDonorText(donorName);
+  const cleanMessage = sanitizeDonorText(message);
+  if (cleanDonorName.length > MAX_DONOR_NAME) {
+    return NextResponse.json(
+      { error: `Name must be ${MAX_DONOR_NAME} characters or fewer.` },
+      { status: 400 }
+    );
+  }
+  if (cleanMessage.length > MAX_DONOR_MESSAGE) {
+    return NextResponse.json(
+      { error: `Message must be ${MAX_DONOR_MESSAGE} characters or fewer.` },
+      { status: 400 }
+    );
   }
 
   // Never trust the client's campaign/participant ids — they set the
@@ -49,6 +68,7 @@ export async function POST(req: NextRequest) {
   }
 
   const platformFeeCents = Math.round((amountCents * getPlatformFeeBps()) / 10000);
+  const orgStripeAccountId = getOrgStripeAccountId();
 
   // Checkout Session is created ON the platform account, with the funds
   // (minus your application fee) automatically routed to the org's
@@ -70,15 +90,24 @@ export async function POST(req: NextRequest) {
     payment_intent_data: {
       application_fee_amount: platformFeeCents,
       transfer_data: {
-        destination: getOrgStripeAccountId()
-      }
+        destination: orgStripeAccountId
+      },
+      // Make the org (the connected account) the settlement merchant so the
+      // donor sees the org's name — not the platform's — on their card
+      // statement and on the Stripe receipt.
+      on_behalf_of: orgStripeAccountId,
+      // Stripe emails a receipt on a successful charge when receipt_email is
+      // set AND "Successful payments" customer emails are enabled in the
+      // Stripe dashboard (Settings > Business > Customer emails). No receipt
+      // is sent if the donor left the email field blank.
+      ...(donorEmail ? { receipt_email: donorEmail } : {})
     },
     customer_email: donorEmail || undefined,
     metadata: {
       campaignId,
       campaignParticipantId: participant.id,
-      donorName: donorName ?? "",
-      message: message ?? "",
+      donorName: cleanDonorName,
+      message: cleanMessage,
       messageIsPublic: messageIsPublic ? "true" : "false"
     },
     success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/donate/thank-you?session_id={CHECKOUT_SESSION_ID}`,

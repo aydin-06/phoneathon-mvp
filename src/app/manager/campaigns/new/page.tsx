@@ -4,13 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { sportThemesByGroup } from "@/lib/sportThemes";
 
-function slugify(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 export default function NewCampaignPage() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -30,7 +23,6 @@ export default function NewCampaignPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
-        slug: slugify(name),
         description,
         goalAmountCents: goalAmount ? Math.round(Number(goalAmount) * 100) : undefined,
         sportTheme

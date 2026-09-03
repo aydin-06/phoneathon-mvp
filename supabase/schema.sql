@@ -216,7 +216,8 @@ create table donations (
   net_amount_cents         integer not null,        -- what the org actually receives
 
   message                  text,
-  message_is_public        boolean not null default true,
+  message_is_public        boolean not null default true,   -- the donor's own choice on the form
+  message_hidden_by_manager boolean not null default false, -- a manager moderated it off the wall; kept separate so un-hiding never overrides a donor who wanted privacy
 
   status                   donation_status not null default 'pending',
   stripe_checkout_session_id text unique,

@@ -1,0 +1,7 @@
+{
+  "extends": ["next/core-web-vitals"],
+  "ignorePatterns": ["demo/**", "legacy/**"],
+  "rules": {
+    "react/no-unescaped-entities": "off"
+  }
+}

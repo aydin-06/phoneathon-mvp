@@ -3,13 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-function slugify(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 export function AddParticipantForm({ campaignId }: { campaignId: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -27,8 +20,7 @@ export function AddParticipantForm({ campaignId }: { campaignId: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         studentName: name,
-        studentEmail: email,
-        slug: slugify(name)
+        studentEmail: email
       })
     });
 

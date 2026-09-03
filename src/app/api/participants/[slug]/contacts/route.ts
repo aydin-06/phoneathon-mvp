@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 
 const MAX_CONTACTS_PER_REQUEST = 500;
 
-type Participant = Awaited<ReturnType<typeof getParticipantBySlug>>;
+type Participant = NonNullable<Awaited<ReturnType<typeof getParticipantBySlug>>>;
 
 async function authorizeForParticipant(
   request: NextRequest,
@@ -19,6 +19,9 @@ async function authorizeForParticipant(
 
   const organizationId = getActiveOrganizationId();
   const participant = await getParticipantBySlug(organizationId, slug);
+  if (!participant) {
+    return { error: NextResponse.json({ error: "Participant not found." }, { status: 404 }) };
+  }
 
   const isOwner = participant.user_id === appUser.id;
   const isManagerOrAdmin = isOwner ? true : await isManager(appUser.id, organizationId);
