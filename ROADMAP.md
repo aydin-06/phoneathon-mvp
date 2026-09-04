@@ -26,10 +26,22 @@ These aren't optional, even for one team:
       is Supabase provider config plus re-adding one button. Becomes a
       hard requirement if/when there's an iOS app that offers Google
       sign-in (see §11).
-- [ ] **Verify Stripe webhook signature handling works in production**
-      (not just locally) — test with the Stripe CLI against a deployed URL.
-- [ ] **Form an LLC** and have a real Terms of Service + Privacy Policy,
-      even a template-based one reviewed by a lawyer.
+- [x] **Verify Stripe webhook signature handling works in production** —
+      deployed to Vercel, live webhook endpoint verified end to end with a
+      real donation (Stripe test mode). Live-mode keys still needed before
+      real money, see below.
+- [ ] **Verify a real Resend sending domain.** Donor receipts
+      (`src/lib/email.ts`) and Supabase Auth SMTP (login-link emails,
+      configured in the Supabase dashboard) are both wired and working, but
+      still ride Resend's sandbox `onboarding@resend.dev` sender, which
+      only delivers to the Resend account's own signup email. No donor or
+      student besides that one inbox receives anything until a domain is
+      verified in Resend and both `RECEIPT_FROM_EMAIL` and the Supabase
+      SMTP sender are re-pointed at it.
+- [x] **Form an LLC** — Thornless Web Services LLC, registered in WI.
+- [ ] **Have a real Terms of Service + Privacy Policy**, even a
+      template-based one reviewed by a lawyer. Also still outstanding:
+      charitable-solicitation registration (WI + any pilot state).
 - [ ] **Confirm Stripe Connect Express onboarding is fully complete** for
       the pilot org (bank account verified) before the event, not during it.
 - [ ] **Add a minimum donation amount and basic fraud checks** (Stripe
@@ -70,9 +82,11 @@ These aren't optional, even for one team:
       `payment_intent.payment_failed`, disputes/chargebacks
 - [ ] Idempotency handling on the webhook (Stripe can send duplicate
       events)
-- [ ] Tax-receipt-style emailed confirmations for donors (especially if
-      any orgs are 501(c)(3) and donations are tax-deductible — this needs
-      legal review per organization)
+- [x] Tax-receipt-style emailed confirmations for donors — branded HTML+text
+      receipt via Resend (`src/lib/email.ts`, sent from the Stripe webhook
+      on top of Stripe's own `receipt_email`), separate from tax-deductible
+      legal wording, which still needs review per org if any are 501(c)(3)
+
 - [ ] Payout reporting/reconciliation view so orgs can see what they
       actually received net of fees
 - [ ] Support for recurring/monthly donations if you want that as a
