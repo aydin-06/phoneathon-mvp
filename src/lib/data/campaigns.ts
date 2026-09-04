@@ -46,10 +46,11 @@ export async function getParticipantBySlug(
 }
 
 /**
- * Look up a participant by id for the post-checkout thank-you page: their
- * slug (to link back to the right donation page) and the parent campaign's
- * name and sport theme (to theme that page). Uses `maybeSingle()` so an
- * unknown id returns null instead of throwing.
+ * Look up a participant by id for the post-checkout thank-you page and the
+ * donation receipt email: their slug (to link back to the right donation
+ * page), the parent campaign's name and sport theme (to theme the thank-you
+ * page), and the owning organization's name (shown on the receipt). Uses
+ * `maybeSingle()` so an unknown id returns null instead of throwing.
  */
 export async function getParticipantForReceipt(participantId: string) {
   const { data, error } = await supabaseAdmin
@@ -58,7 +59,7 @@ export async function getParticipantForReceipt(participantId: string) {
       `
       slug,
       users ( full_name ),
-      campaigns!inner ( name, sport_theme )
+      campaigns!inner ( name, sport_theme, organizations ( name ) )
     `
     )
     .eq("id", participantId)

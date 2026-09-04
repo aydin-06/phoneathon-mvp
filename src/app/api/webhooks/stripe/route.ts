@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { getParticipantForReceipt } from "@/lib/data/campaigns";
+import { sendDonationReceipt } from "@/lib/email";
 import Stripe from "stripe";
 
 function fail(where: string, error: unknown) {
@@ -13,7 +15,7 @@ async function recordDonation(session: Stripe.Checkout.Session) {
   // Only record paid sessions. Abandoned/expired sessions can also fire
   // events depending on config; ignore anything not actually paid.
   if (session.payment_status !== "paid" || !session.payment_intent) {
-    return null;
+    return { error: null, inserted: false };
   }
 
   const paymentIntent = await stripe.paymentIntents.retrieve(
@@ -26,26 +28,78 @@ async function recordDonation(session: Stripe.Checkout.Session) {
   // Idempotent: Stripe retries webhooks and can deliver the same event more
   // than once. `stripe_checkout_session_id` is unique, so an
   // ignore-on-conflict upsert makes a duplicate delivery a no-op instead of
-  // a 500 that triggers yet another retry.
-  const { error } = await supabaseAdmin.from("donations").upsert(
-    {
-      campaign_id: session.metadata?.campaignId,
-      campaign_participant_id: session.metadata?.campaignParticipantId || null,
-      donor_name: session.metadata?.donorName || null,
-      donor_email: session.customer_email,
-      amount_cents: amountCents,
-      platform_fee_cents: platformFeeCents,
-      net_amount_cents: amountCents - platformFeeCents,
-      message: session.metadata?.message || null,
-      message_is_public: session.metadata?.messageIsPublic === "true",
-      status: "succeeded",
-      stripe_checkout_session_id: session.id,
-      stripe_payment_intent_id: paymentIntent.id
-    },
-    { onConflict: "stripe_checkout_session_id", ignoreDuplicates: true }
-  );
+  // a 500 that triggers yet another retry. `.select("id")` lets the caller
+  // tell a fresh insert (row returned) from an ignored duplicate (empty
+  // array) — that distinction is what keeps the receipt email from being
+  // re-sent on every retry.
+  const { data, error } = await supabaseAdmin
+    .from("donations")
+    .upsert(
+      {
+        campaign_id: session.metadata?.campaignId,
+        campaign_participant_id: session.metadata?.campaignParticipantId || null,
+        donor_name: session.metadata?.donorName || null,
+        donor_email: session.customer_email,
+        amount_cents: amountCents,
+        platform_fee_cents: platformFeeCents,
+        net_amount_cents: amountCents - platformFeeCents,
+        message: session.metadata?.message || null,
+        message_is_public: session.metadata?.messageIsPublic === "true",
+        status: "succeeded",
+        stripe_checkout_session_id: session.id,
+        stripe_payment_intent_id: paymentIntent.id
+      },
+      { onConflict: "stripe_checkout_session_id", ignoreDuplicates: true }
+    )
+    .select("id");
 
-  return error ?? null;
+  return { error: error ?? null, inserted: (data?.length ?? 0) > 0 };
+}
+
+// Best-effort branded receipt via Resend — on top of Stripe's own
+// `receipt_email` on the PaymentIntent. Never allowed to fail the webhook:
+// errors are swallowed inside sendDonationReceipt itself, and this is only
+// called once per donation (see the `inserted` guard at the call site) so a
+// Stripe retry doesn't re-send it.
+async function sendReceiptForSession(session: Stripe.Checkout.Session) {
+  const to = session.customer_details?.email || session.customer_email;
+  if (!to) return;
+
+  const participantId = session.metadata?.campaignParticipantId;
+  let participantName: string | null = null;
+  let participantSlug: string | null = null;
+  let campaignName: string | null = null;
+  let organizationName: string | null = null;
+
+  if (participantId) {
+    const participant = await getParticipantForReceipt(participantId).catch(() => null);
+    if (participant) {
+      participantName = Array.isArray(participant.users)
+        ? participant.users[0]?.full_name ?? null
+        : (participant.users as any)?.full_name ?? null;
+      participantSlug = participant.slug ?? null;
+
+      const campaign = Array.isArray(participant.campaigns)
+        ? (participant.campaigns as any[])[0]
+        : (participant.campaigns as any);
+      campaignName = campaign?.name ?? null;
+
+      const org = Array.isArray(campaign?.organizations)
+        ? campaign.organizations[0]
+        : campaign?.organizations;
+      organizationName = org?.name ?? null;
+    }
+  }
+
+  await sendDonationReceipt({
+    to,
+    amountCents: session.amount_total ?? 0,
+    donorName: session.metadata?.donorName || null,
+    participantName,
+    participantSlug,
+    campaignName,
+    organizationName
+  });
 }
 
 // A refund (partial or full) landed. Net the refunded amount out of the
@@ -105,8 +159,17 @@ export async function POST(req: NextRequest) {
 
   switch (event.type) {
     case "checkout.session.completed": {
-      const err = await recordDonation(event.data.object as Stripe.Checkout.Session);
-      if (err) return fail("recordDonation", err);
+      const session = event.data.object as Stripe.Checkout.Session;
+      const { error, inserted } = await recordDonation(session);
+      if (error) return fail("recordDonation", error);
+      if (inserted) {
+        // Awaited (not fire-and-forget) because Vercel serverless functions
+        // can be frozen the instant the response is sent — an unawaited
+        // background promise isn't guaranteed to finish. Safe to await:
+        // sendReceiptForSession never throws, it swallows its own errors,
+        // so this can't turn into a webhook retry.
+        await sendReceiptForSession(session);
+      }
       break;
     }
 
