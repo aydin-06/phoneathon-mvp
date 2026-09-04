@@ -27,3 +27,5 @@ pnpm-debug.log*
 # os / editor
 .DS_Store
 *.pem
+.env*
+!.env.example
