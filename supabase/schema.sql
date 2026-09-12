@@ -60,8 +60,19 @@ create table organizations (
   stripe_onboarding_complete  boolean not null default false,
 
   -- Platform fee override (defaults to your standard 10%, but lets you
-  -- negotiate per-org later without a schema change)
+  -- negotiate per-org later without a schema change). This is the rate
+  -- charged above small_donation_threshold_cents — see the two columns
+  -- below for the small-gift tier.
   platform_fee_bps            integer not null default 1000,  -- basis points; 1000 = 10.00%
+
+  -- At or under this amount, the fee is small_donation_fee_bps instead of
+  -- the standard rate above — a small gift costs close to the same amount
+  -- to process (card fees, fraud checks, payout handling) as a large one,
+  -- so the standard rate alone would lose money on it. See
+  -- src/lib/fees.ts for how the two combine, and /fees for the donor-
+  -- facing explanation.
+  small_donation_fee_bps          integer not null default 2000, -- 2000 = 20.00%
+  small_donation_threshold_cents  integer not null default 2000, -- $20.00
 
   created_at                  timestamptz not null default now(),
   updated_at                  timestamptz not null default now()

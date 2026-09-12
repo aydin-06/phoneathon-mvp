@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getActiveOrganizationId, getPlatformFeeBps } from "@/lib/config";
+import { getActiveOrganizationId, getFeeSchedule } from "@/lib/config";
 import {
   getParticipantBySlug,
   getLeaderboard,
@@ -76,7 +76,7 @@ export default async function DonatePage({ params }: { params: { slug: string } 
         <DonationForm
           campaignId={campaign.id}
           campaignParticipantId={participant.id}
-          feeBps={getPlatformFeeBps()}
+          feeSchedule={getFeeSchedule()}
         />
 
         <div className="space-y-8">

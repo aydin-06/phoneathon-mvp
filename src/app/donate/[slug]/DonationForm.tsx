@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME } from "@/lib/donations";
-import { platformFeeCents } from "@/lib/fees";
+import { blendedFeeBps, platformFeeCents, type FeeSchedule } from "@/lib/fees";
 import { formatBpsPercent, formatCents } from "@/lib/format";
 
 export function DonationForm({
   campaignId,
   campaignParticipantId,
-  feeBps
+  feeSchedule
 }: {
   campaignId: string;
   campaignParticipantId: string;
-  feeBps: number;
+  feeSchedule: FeeSchedule;
 }) {
   const [amount, setAmount] = useState(25);
   const [donorName, setDonorName] = useState("");
@@ -23,8 +23,9 @@ export function DonationForm({
   const [error, setError] = useState<string | null>(null);
 
   const amountCents = Math.round(amount * 100);
-  const feeCents = platformFeeCents(amountCents, feeBps);
+  const feeCents = platformFeeCents(amountCents, feeSchedule);
   const netCents = amountCents - feeCents;
+  const feeBpsForAmount = blendedFeeBps(amountCents, feeSchedule);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,18 +79,18 @@ export function DonationForm({
           ))}
           <input
             type="number"
-            min={1}
+            min={5}
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value))}
             className="w-24 rounded-md border border-ink/10 px-2 py-1.5 font-mono text-sm focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           />
         </div>
         <div className="mt-2 space-y-1 text-xs text-ink/50">
-          {amountCents >= 100 && (
+          {amountCents >= 500 && (
             <p>
               <span className="font-mono text-ink/70">{formatCents(netCents)}</span> goes to the
               campaign · <span className="font-mono text-ink/70">{formatCents(feeCents)}</span>{" "}
-              processing fee ({formatBpsPercent(feeBps)})
+              processing fee ({formatBpsPercent(feeBpsForAmount)})
             </p>
           )}
           <p>
@@ -99,7 +100,7 @@ export function DonationForm({
               rel="noopener noreferrer"
               className="underline underline-offset-2 hover:text-ink/70"
             >
-              How our {formatBpsPercent(feeBps)} compares to other phone-a-thons
+              Learn more about our processing fee
             </a>
           </p>
         </div>

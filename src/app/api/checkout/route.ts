@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { getActiveOrganizationId, getOrgStripeAccountId, getPlatformFeeBps } from "@/lib/config";
+import { getActiveOrganizationId, getOrgStripeAccountId, getFeeSchedule } from "@/lib/config";
 import { MAX_DONOR_MESSAGE, MAX_DONOR_NAME, sanitizeDonorText } from "@/lib/donations";
 import { platformFeeCents } from "@/lib/fees";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
     messageIsPublic
   } = await req.json();
 
-  if (!amountCents || !Number.isInteger(amountCents) || amountCents < 100) {
-    return NextResponse.json({ error: "Minimum donation is $1.00." }, { status: 400 });
+  if (!amountCents || !Number.isInteger(amountCents) || amountCents < 500) {
+    return NextResponse.json({ error: "Minimum donation is $5.00." }, { status: 400 });
   }
   if (amountCents > 500_000) {
     return NextResponse.json({ error: "Donations over $5,000 aren't supported here." }, { status: 400 });
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const feeCents = platformFeeCents(amountCents, getPlatformFeeBps());
+  const feeCents = platformFeeCents(amountCents, getFeeSchedule());
   const orgStripeAccountId = getOrgStripeAccountId();
 
   // Checkout Session is created ON the platform account, with the funds

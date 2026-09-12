@@ -13,6 +13,8 @@
  * change at all.
  */
 
+import type { FeeSchedule } from "./fees";
+
 export function getActiveOrganizationId(): string {
   const orgId = process.env.MVP_ORGANIZATION_ID;
   if (!orgId) {
@@ -24,11 +26,43 @@ export function getActiveOrganizationId(): string {
   return orgId;
 }
 
+/**
+ * The standard rate, charged on the portion of a donation above
+ * `getSmallDonationThresholdCents()`. This is a marginal/bracket
+ * calculation, not a cliff on the whole donation — see `src/lib/fees.ts`.
+ */
 export function getPlatformFeeBps(): number {
   // Mirrors organizations.platform_fee_bps. Hardcoded here for the MVP
   // since there's only one org; the broader app reads this straight off
   // the organizations row instead of an env var.
   return Number(process.env.MVP_PLATFORM_FEE_BPS ?? 1000);
+}
+
+/**
+ * The first `getSmallDonationThresholdCents()` of every donation is
+ * charged at this rate instead of the standard rate — a small gift costs
+ * close to the same amount to process (card fees, fraud checks, payout
+ * handling) as a large one, so charging the standard rate on that first
+ * bracket alone would lose money on it. See `src/lib/fees.ts` for how the
+ * two rates combine, and `/fees` for the donor-facing explanation.
+ */
+export function getSmallDonationFeeBps(): number {
+  // Mirrors organizations.small_donation_fee_bps.
+  return Number(process.env.MVP_SMALL_DONATION_FEE_BPS ?? 2000);
+}
+
+export function getSmallDonationThresholdCents(): number {
+  // Mirrors organizations.small_donation_threshold_cents.
+  return Number(process.env.MVP_SMALL_DONATION_THRESHOLD_CENTS ?? 2000);
+}
+
+/** Convenience bundle of the three fee values above, for callers that need all of them. */
+export function getFeeSchedule(): FeeSchedule {
+  return {
+    standardBps: getPlatformFeeBps(),
+    smallDonationBps: getSmallDonationFeeBps(),
+    smallDonationThresholdCents: getSmallDonationThresholdCents()
+  };
 }
 
 export function getOrgStripeAccountId(): string {
