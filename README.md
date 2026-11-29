@@ -1,8 +1,41 @@
+> **Provenance:** This repository was copied by Claude (Anthropic's Claude Code) from the private `thornless-web/phoneathon-mvp` repository on the `thornless-web` GitHub account into this account, at Aydin's request. It was built by Aydin working with Claude Code; most commits are co-authored by Claude.
+
+# Phoneathon MVP
+
+A fundraising platform for school sports teams and activity groups. Students share a personal donation page, work through a call list, and supporters donate by card.
+
+## Overview
+
+- **Public donation pages** (`/donate/[slug]`) with a live leaderboard, a message wall, and a theme for 18 sports and activities. Each theme has its own accent color and progress graphic (yard lines for field sports, a staff for music, a pool lane for swimming, and so on).
+- **Participant dashboard:** students import their contacts from CSV and get a call list. The phone and message buttons are plain `tel:` and `sms:` links, so the student places the call or sends the text themselves from their own phone.
+- **Manager tools:** coaches and team parents create campaigns, add students, and edit the message templates used for each stage (first ask, follow-up, thank-you).
+- **Platform admin view:** one place to see every organization's campaigns and stats.
+
+## What I built
+
+- **Stripe Connect payments:** destination charges that pay each organization directly while taking the platform fee automatically through `application_fee_amount`, with a signed-webhook handler. The roadmap records a Vercel deployment with the webhook verified end to end by a real donation in Stripe test mode.
+- **Fee engine:** a tiered, marginal fee (20% on the first $20 of a donation, 10% above it), calculated in integer cents with half-up rounding to match Stripe, and covered by unit tests. A `/fees` page explains it to donors. Note: the fee is configurable, so the older "10% flat" wording in earlier docs no longer applies.
+- **Three-role access model** (platform admin, manager, student) enforced with 22 row-level-security policies. Writes go through API routes that check authorization explicitly.
+- **Auth:** Supabase Auth with Google sign-in and email login links, and a database trigger that creates the user row on signup.
+- **Multi-tenant from the start:** organizations, teams, campaigns and participants are already in the schema. Data functions take explicit IDs, and a single config seam is all that changes to go from one pilot organization to many.
+- **Schema work:** 5 migrations, including message moderation and refund/dispute tables.
+- **Emails:** donor receipts through Resend.
+
+## Tech stack
+
+Next.js 14 (App Router) · TypeScript · Tailwind · Supabase (Postgres, Auth, RLS) · Stripe Connect · Resend · Vitest · Vercel
+
+## Status
+
+MVP for a single pilot organization, running in Stripe test mode. Refund and dispute handling, live-mode keys and a verified email sending domain are still on the roadmap (`ROADMAP.md`).
+
+---
+
 # Phoneathon MVP
 
 A single-organization fundraising phoneathon app: public donation pages with
-a live leaderboard and message wall, a 10% platform fee taken automatically
-via Stripe Connect, and a simple call-list dashboard for participants.
+a live leaderboard and message wall, a tiered platform fee (20% of the first $20, 10% above
+that; configurable) taken automatically via Stripe Connect, and a simple call-list dashboard for participants.
 
 ## Stack
 
